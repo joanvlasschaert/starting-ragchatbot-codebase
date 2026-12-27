@@ -522,13 +522,29 @@ header h1 {
     display: none;
 }
 
+/* Shared icon column, so all sidebar labels start at the same position */
+.new-chat-button::before,
+.stats-header::before,
+.suggested-header::before {
+    display: inline-block;
+    width: 0.75rem;
+    margin-right: 0.5rem;
+    letter-spacing: 0;
+    text-align: center;
+}
+
 .stats-header::before,
 .suggested-header::before {
     content: '▶';
-    display: inline-block;
-    margin-right: 0.5rem;
     transition: transform 0.2s ease;
     font-size: 0.75rem;
+}
+
+/* The + glyph is smaller than the arrow at equal font size, so scale it up */
+.new-chat-button::before {
+    content: '+';
+    font-size: 1.125rem;
+    line-height: 1;
 }
 
 details[open] .stats-header::before,
