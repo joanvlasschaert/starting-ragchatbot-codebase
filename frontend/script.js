@@ -3,6 +3,7 @@ const API_URL = '/api';
 
 // Global state
 let currentSessionId = null;
+let activeRequest = null; // The query awaiting a response; a new chat abandons it
 
 // DOM elements
 let chatMessages, chatInput, sendButton, totalCourses, courseTitles;
@@ -29,6 +30,7 @@ function setupEventListeners() {
         if (e.key === 'Enter') sendMessage();
     });
     
+    document.getElementById('newChatButton').addEventListener('click', startNewChat);
     
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
@@ -59,6 +61,9 @@ async function sendMessage() {
     chatMessages.appendChild(loadingMessage);
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
+    const request = { sessionId: currentSessionId };
+    activeRequest = request;
+
     try {
         const response = await fetch(`${API_URL}/query`, {
             method: 'POST',
@@ -74,6 +79,10 @@ async function sendMessage() {
         if (!response.ok) throw new Error('Query failed');
 
         const data = await response.json();
+        request.sessionId = data.session_id;
+        
+        // Ignore the answer if a new chat was started while waiting
+        if (activeRequest !== request) return;
         
         // Update session ID if new
         if (!currentSessionId) {
@@ -85,14 +94,26 @@ async function sendMessage() {
         addMessage(data.answer, 'assistant', data.sources);
 
     } catch (error) {
+        if (activeRequest !== request) return;
+        
         // Replace loading message with error
         loadingMessage.remove();
         addMessage(`Error: ${error.message}`, 'assistant');
     } finally {
-        chatInput.disabled = false;
-        sendButton.disabled = false;
-        chatInput.focus();
+        if (activeRequest === request) {
+            activeRequest = null;
+            enableInput();
+        } else {
+            // The chat was abandoned, and the server is now done with its session
+            deleteSession(request.sessionId);
+        }
     }
+}
+
+function enableInput() {
+    chatInput.disabled = false;
+    sendButton.disabled = false;
+    chatInput.focus();
 }
 
 function createLoadingMessage() {
@@ -176,6 +197,34 @@ async function createNewSession() {
     currentSessionId = null;
     chatMessages.innerHTML = '';
     addMessage('Welcome to the Course Materials Assistant! I can help you with questions about courses, lessons and specific content. What would you like to know?', 'assistant', null, true);
+}
+
+// Clear the conversation and start over with a new session
+function startNewChat() {
+    const oldSessionId = currentSessionId;
+    const wasWaiting = activeRequest !== null;
+    
+    activeRequest = null;
+    createNewSession();
+    chatInput.value = '';
+    enableInput();
+    
+    // If a query is still running, sendMessage deletes its session once it finishes
+    if (!wasWaiting) deleteSession(oldSessionId);
+}
+
+// Remove a session from the server. A failure doesn't affect the current chat.
+async function deleteSession(sessionId) {
+    if (!sessionId) return;
+    
+    try {
+        const response = await fetch(`${API_URL}/sessions/${encodeURIComponent(sessionId)}`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+    } catch (error) {
+        console.error('Error deleting session:', error);
+    }
 }
 
 // Load course statistics
