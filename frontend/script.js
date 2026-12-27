@@ -119,22 +119,48 @@ function addMessage(content, type, sources = null, isWelcome = false) {
     // Convert markdown to HTML for assistant messages
     const displayContent = type === 'assistant' ? marked.parse(content) : escapeHtml(content);
     
-    let html = `<div class="message-content">${displayContent}</div>`;
+    messageDiv.innerHTML = `<div class="message-content">${displayContent}</div>`;
     
     if (sources && sources.length > 0) {
-        html += `
-            <details class="sources-collapsible">
-                <summary class="sources-header">Sources</summary>
-                <div class="sources-content">${sources.join(', ')}</div>
-            </details>
-        `;
+        messageDiv.appendChild(createSourcesElement(sources));
     }
     
-    messageDiv.innerHTML = html;
     chatMessages.appendChild(messageDiv);
     chatMessages.scrollTop = chatMessages.scrollHeight;
     
     return messageId;
+}
+
+// Build the collapsible sources list, linking each source to its lesson when possible
+function createSourcesElement(sources) {
+    const details = document.createElement('details');
+    details.className = 'sources-collapsible';
+    
+    const summary = document.createElement('summary');
+    summary.className = 'sources-header';
+    summary.textContent = 'Sources';
+    
+    const content = document.createElement('div');
+    content.className = 'sources-content';
+    
+    sources.forEach((source, index) => {
+        if (index > 0) content.append(', ');
+        
+        // Only link web URLs; anything else is shown as plain text
+        if (/^https?:\/\//i.test(source.url || '')) {
+            const link = document.createElement('a');
+            link.href = source.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = source.label;
+            content.append(link);
+        } else {
+            content.append(source.label);
+        }
+    });
+    
+    details.append(summary, content);
+    return details;
 }
 
 // Helper function to escape HTML for user messages
