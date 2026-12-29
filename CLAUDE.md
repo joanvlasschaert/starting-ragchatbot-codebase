@@ -11,13 +11,15 @@ uv sync                                          # install dependencies
 ./run.sh                                         # start the app (use Git Bash on Windows)
 cd backend && uv run uvicorn app:app --reload --port 8000   # manual equivalent
 uv run pytest                                    # run the tests (no API key needed)
+./scripts/format.sh                              # format Python code with black
+./scripts/check.sh                               # check formatting and run the tests; changes no files
 ```
 
 The server must be started from `backend/`: modules import each other by bare name (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are relative to the working directory.
 
 Web UI: http://localhost:8000. API docs: http://localhost:8000/docs.
 
-No linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
+Black is the only code quality tool besides pytest (settings in `pyproject.toml`); run `./scripts/check.sh` before committing. No linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
 
 ## Plans
 

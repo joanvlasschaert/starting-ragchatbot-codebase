@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "black>=26.12.0",
     "pytest>=9.2.0",
 ]
 
@@ -28,3 +29,9 @@ filterwarnings = [
     # app.py uses FastAPI's older startup hook, which still works
     'ignore:\s*on_event is deprecated:DeprecationWarning',
 ]
+
+[tool.black]
+line-length = 88
+target-version = ["py313"]
+# Git worktrees live in .trees and are formatted from their own root
+extend-exclude = '^/\.trees/'

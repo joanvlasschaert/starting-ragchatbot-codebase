@@ -54,3 +54,11 @@ The application will be available at:
 - Web Interface: `http://localhost:8000`
 - API Documentation: `http://localhost:8000/docs`
 
+## Code Quality
+
+Python code is formatted with [Black](https://black.readthedocs.io/), configured in `pyproject.toml`. On Windows, run the scripts in Git Bash.
+
+```bash
+./scripts/format.sh   # format all Python code
+./scripts/check.sh    # check formatting and run the tests, without changing files
+```

@@ -40,7 +40,9 @@ A sourdough starter is flour and water fermented by wild yeast.
 def vector_store(tmp_path_factory):
     """A real vector store in a temporary folder, using the app's settings"""
     folder = tmp_path_factory.mktemp("rag")
-    store = VectorStore(str(folder / "chroma"), config.EMBEDDING_MODEL, config.MAX_RESULTS)
+    store = VectorStore(
+        str(folder / "chroma"), config.EMBEDDING_MODEL, config.MAX_RESULTS
+    )
     processor = DocumentProcessor(config.CHUNK_SIZE, config.CHUNK_OVERLAP)
     for name, text in COURSES.items():
         path = folder / name
@@ -54,11 +56,13 @@ def vector_store(tmp_path_factory):
 @pytest.fixture
 def make_rag(vector_store, monkeypatch):
     """Build a RAGSystem with the app's config, the test store and a fake API"""
+
     def build(api):
         monkeypatch.setattr(rag_system, "VectorStore", lambda *args: vector_store)
         rag = RAGSystem(config)
         rag.ai_generator.client = api.client()
         return rag
+
     return build
 
 
@@ -69,7 +73,12 @@ def mock_rag():
     rag.session_manager = SessionManager(config.MAX_HISTORY)
     rag.query.return_value = (
         "Feathers trap air.",
-        [{"label": "Penguin Biology - Lesson 1", "url": "https://example.com/penguins/1"}],
+        [
+            {
+                "label": "Penguin Biology - Lesson 1",
+                "url": "https://example.com/penguins/1",
+            }
+        ],
     )
     rag.get_course_analytics.return_value = {
         "total_courses": 2,
@@ -88,7 +97,9 @@ def make_client(monkeypatch, tmp_path):
     """
     (tmp_path / "backend").mkdir()
     (tmp_path / "frontend").mkdir()
-    (tmp_path / "frontend" / "index.html").write_text("<h1>Test page</h1>", encoding="utf-8")
+    (tmp_path / "frontend" / "index.html").write_text(
+        "<h1>Test page</h1>", encoding="utf-8"
+    )
     # The static files path is relative, and is resolved again on each request
     monkeypatch.chdir(tmp_path / "backend")
 
@@ -99,6 +110,7 @@ def make_client(monkeypatch, tmp_path):
     def build(rag):
         monkeypatch.setattr(app_module, "rag_system", rag)
         return TestClient(FastAPI(routes=list(app_module.app.routes)))
+
     return build
 
 

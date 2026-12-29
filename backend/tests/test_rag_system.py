@@ -2,6 +2,7 @@
 
 Only the Anthropic API is fake; tools, embeddings and vector search are real.
 """
+
 import pytest
 
 from config import config
@@ -9,7 +10,10 @@ from fake_anthropic import RETIRED_MODELS, FakeAnthropicAPI
 
 SEARCH = ("search_course_content", {"query": "How do feathers keep the bird warm?"})
 OUTLINE = ("get_course_outline", {"course_title": "penguin"})
-FEATHERS = {"label": "Penguin Biology - Lesson 1", "url": "https://example.com/penguins/1"}
+FEATHERS = {
+    "label": "Penguin Biology - Lesson 1",
+    "url": "https://example.com/penguins/1",
+}
 
 
 def test_configured_model_is_not_retired():
@@ -32,17 +36,28 @@ def test_content_question_returns_answer_and_sources(make_rag):
 def test_outline_question(make_rag):
     api = FakeAnthropicAPI([[OUTLINE]])
     _, sources = make_rag(api).query("Outline of the penguin course?")
-    assert "Lesson 1: Feathers" in api.requests[1]["messages"][-1]["content"][0]["content"]
-    assert sources == [{"label": "Penguin Biology", "url": "https://example.com/penguins"}]
+    assert (
+        "Lesson 1: Feathers" in api.requests[1]["messages"][-1]["content"][0]["content"]
+    )
+    assert sources == [
+        {"label": "Penguin Biology", "url": "https://example.com/penguins"}
+    ]
 
 
 def test_outline_then_search_combines_sources(make_rag):
     api = FakeAnthropicAPI([[OUTLINE], [SEARCH]])
-    answer, sources = make_rag(api).query("Which course covers the topic of penguin lesson 1?")
+    answer, sources = make_rag(api).query(
+        "Which course covers the topic of penguin lesson 1?"
+    )
     assert answer == "Final answer."
-    assert "Lesson 1: Feathers" in api.requests[1]["messages"][-1]["content"][0]["content"]
+    assert (
+        "Lesson 1: Feathers" in api.requests[1]["messages"][-1]["content"][0]["content"]
+    )
     assert "waterproof" in api.requests[2]["messages"][-1]["content"][0]["content"]
-    assert {"label": "Penguin Biology", "url": "https://example.com/penguins"} in sources
+    assert {
+        "label": "Penguin Biology",
+        "url": "https://example.com/penguins",
+    } in sources
     assert FEATHERS in sources
 
 
