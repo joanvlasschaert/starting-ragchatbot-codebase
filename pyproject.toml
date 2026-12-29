@@ -18,3 +18,13 @@ dependencies = [
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+# The backend modules import each other by bare name
+pythonpath = ["backend"]
+addopts = "-ra"
+filterwarnings = [
+    # app.py uses FastAPI's older startup hook, which still works
+    'ignore:\s*on_event is deprecated:DeprecationWarning',
+]
