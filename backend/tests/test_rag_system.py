@@ -2,10 +2,7 @@
 
 Only the Anthropic API is fake; tools, embeddings and vector search are real.
 """
-from pathlib import Path
-
 import pytest
-from fastapi.testclient import TestClient
 
 from config import config
 from fake_anthropic import RETIRED_MODELS, FakeAnthropicAPI
@@ -77,17 +74,11 @@ def test_failed_query_does_not_leak_sources_into_the_next(make_rag, monkeypatch)
     assert rag.query("What is 2 + 2?") == ("4", [])
 
 
-def test_query_endpoint_answers_a_content_question(make_rag, monkeypatch, tmp_path):
+def test_query_endpoint_answers_a_content_question(make_rag, make_client):
     """The UI shows 'Query failed' whenever this endpoint returns an error"""
-    # Importing app builds a RAGSystem, so keep it away from the real database.
-    # Its paths are relative to backend/.
-    monkeypatch.chdir(Path(__file__).resolve().parents[1])
-    monkeypatch.setattr(config, "CHROMA_PATH", str(tmp_path / "chroma"))
-    rag = make_rag(FakeAnthropicAPI([[SEARCH]]))
-    import app
-    monkeypatch.setattr(app, "rag_system", rag)
+    client = make_client(make_rag(FakeAnthropicAPI([[SEARCH]])))
 
-    response = TestClient(app.app).post("/api/query", json={"query": "How do feathers work?"})
+    response = client.post("/api/query", json={"query": "How do feathers work?"})
     assert response.status_code == 200, response.text
     assert response.json()["answer"] == "Final answer."
     assert FEATHERS in response.json()["sources"]
