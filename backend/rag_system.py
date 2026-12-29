@@ -120,6 +120,9 @@ class RAGSystem:
         if session_id:
             history = self.session_manager.get_conversation_history(session_id)
         
+        # Drop sources left behind by a query that failed
+        self.tool_manager.reset_sources()
+        
         # Generate response using AI with tools
         response = self.ai_generator.generate_response(
             query=prompt,

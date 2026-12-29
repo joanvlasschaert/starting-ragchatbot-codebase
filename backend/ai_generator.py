@@ -1,8 +1,11 @@
 import anthropic
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 
 class AIGenerator:
     """Handles interactions with Anthropic's Claude API for generating responses"""
+    
+    # Tool rounds per question. Each is one API request, plus one for the final answer.
+    MAX_TOOL_ROUNDS = 2
     
     # Static system prompt to avoid rebuilding on each call
     SYSTEM_PROMPT = """ You are an AI assistant specialized in course materials and educational content with access to tools for course information.
@@ -10,14 +13,16 @@ class AIGenerator:
 Tool Usage:
 - `search_course_content`: use **only** for questions about specific course content or detailed educational materials
 - `get_course_outline`: use for questions about a course's outline, structure, link, or list of lessons
-- **One tool call per query maximum**
+- **Two rounds of tool use per question maximum.** Use the second only when the first result isn't enough to answer, such as when you need one result to decide what to look up next, or when a search found nothing and different wording may help
+- Example: for "Which other course covers the topic of lesson 4 in course X?", get the outline of course X to find the topic, then search for that topic without a course filter
 - Synthesize tool results into accurate, fact-based responses
-- If a tool yields no results, state this clearly without offering alternatives
+- If the tools yield no useful results, state this clearly without offering alternatives
+- If a tool fails, answer with the information you have and say briefly what you couldn't look up
 
 Response Protocol:
 - **General knowledge questions**: Answer using existing knowledge without using tools
 - **Course-specific questions**: Search first, then answer
-- **Outline-related questions**: Get the outline first, then always return the course title, the course link, and the number and title of every lesson. List all lessons, one per line, without omitting or summarizing any
+- **Questions asking for an outline or list of lessons**: Get the outline first, then always return the course title, the course link, and the number and title of every lesson. List all lessons, one per line, without omitting or summarizing any
 - **No meta-commentary**:
  - Provide direct answers only — no reasoning process, search explanations, or question-type analysis
  - Do not mention "based on the search results"
@@ -38,8 +43,7 @@ Provide only the direct answer to what was asked.
         # Pre-build base API parameters
         self.base_params = {
             "model": self.model,
-            "temperature": 0,
-            "max_tokens": 800
+            "max_tokens": 16000  # Includes thinking, not just the answer
         }
     
     def generate_response(self, query: str,
@@ -78,60 +82,53 @@ Provide only the direct answer to what was asked.
             api_params["tools"] = tools
             api_params["tool_choice"] = {"type": "auto"}
         
-        # Get response from Claude
-        response = self.client.messages.create(**api_params)
+        for _ in range(self.MAX_TOOL_ROUNDS):
+            response = self.client.messages.create(**api_params)
+            if response.stop_reason != "tool_use" or not tool_manager:
+                return self._get_text(response)
+            
+            tool_results, failed = self._run_tools(response, tool_manager)
+            api_params["messages"] += [
+                {"role": "assistant", "content": response.content},
+                {"role": "user", "content": tool_results}
+            ]
+            if failed:
+                break
         
-        # Handle tool execution if needed
-        if response.stop_reason == "tool_use" and tool_manager:
-            return self._handle_tool_execution(response, api_params, tool_manager)
-        
-        # Return direct response
-        return response.content[0].text
+        # Make Claude answer with what it has. The tools must stay in the request:
+        # the API rejects the thinking blocks sent back if tools or system change.
+        api_params["tool_choice"] = {"type": "none"}
+        return self._get_text(self.client.messages.create(**api_params))
     
-    def _handle_tool_execution(self, initial_response, base_params: Dict[str, Any], tool_manager):
+    def _run_tools(self, response, tool_manager) -> Tuple[List[Dict[str, Any]], bool]:
         """
-        Handle execution of tool calls and get follow-up response.
+        Run every tool call in a response.
         
         Args:
-            initial_response: The response containing tool use requests
-            base_params: Base API parameters
+            response: The response containing tool use requests
             tool_manager: Manager to execute tools
             
         Returns:
-            Final response text after tool execution
+            Tuple of (one result per tool call, whether any tool failed)
         """
-        # Start with existing messages
-        messages = base_params["messages"].copy()
-        
-        # Add AI's tool use response
-        messages.append({"role": "assistant", "content": initial_response.content})
-        
-        # Execute all tool calls and collect results
-        tool_results = []
-        for content_block in initial_response.content:
-            if content_block.type == "tool_use":
-                tool_result = tool_manager.execute_tool(
-                    content_block.name, 
-                    **content_block.input
-                )
-                
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": content_block.id,
-                    "content": tool_result
-                })
-        
-        # Add tool results as single message
-        if tool_results:
-            messages.append({"role": "user", "content": tool_results})
-        
-        # Prepare final API call without tools
-        final_params = {
-            **self.base_params,
-            "messages": messages,
-            "system": base_params["system"]
-        }
-        
-        # Get final response
-        final_response = self.client.messages.create(**final_params)
-        return final_response.content[0].text
+        results = []
+        failed = False
+        for block in response.content:
+            if block.type != "tool_use":
+                continue
+            result = {"type": "tool_result", "tool_use_id": block.id}
+            try:
+                result["content"] = tool_manager.execute_tool(block.name, **block.input)
+            except Exception as e:
+                print(f"Error running tool {block.name}: {e!r}")
+                result["content"] = "The tool failed, so its information is unavailable."
+                result["is_error"] = True
+                failed = True
+            results.append(result)
+        return results, failed
+    
+    @staticmethod
+    def _get_text(response) -> str:
+        """Join the text blocks, skipping others such as thinking"""
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return text or "Sorry, I couldn't generate an answer. Please try rephrasing your question."

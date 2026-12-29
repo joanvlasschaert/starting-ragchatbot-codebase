@@ -10,13 +10,25 @@ Python 3.13+, managed with `uv`. Requires `ANTHROPIC_API_KEY` in a root `.env` f
 uv sync                                          # install dependencies
 ./run.sh                                         # start the app (use Git Bash on Windows)
 cd backend && uv run uvicorn app:app --reload --port 8000   # manual equivalent
+uv run pytest backend/tests                      # run the tests (no API key needed)
 ```
 
 The server must be started from `backend/`: modules import each other by bare name (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are relative to the working directory.
 
 Web UI: http://localhost:8000. API docs: http://localhost:8000/docs.
 
-No test suite, linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
+No linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
+
+## Plans
+
+Plans must always be detailed and explain the reasoning behind each decision. Use these headings:
+
+- **Overview**: the goal and the chosen approach
+- **Current behavior**: how the affected code works today
+- **Proposed changes**: grouped by file
+- **Implementation steps**: a numbered to-do list
+- **Testing**: what to test and how
+- **Risks**: what could go wrong and how to handle it
 
 ## Architecture
 
@@ -27,12 +39,16 @@ A RAG chatbot over course transcripts: FastAPI backend, ChromaDB with local sent
 Retrieval is tool-based: Claude decides whether to search, rather than context being injected into every prompt.
 
 1. `POST /api/query` calls `RAGSystem.query()`, which passes the question, session history and tool definitions to `AIGenerator`.
-2. If Claude requests a tool, `ToolManager` runs it and a second Claude call writes the answer. That second call is sent **without tools**, so there is at most one round of tool use; the system prompt also says one search per query. Multi-step searching requires changing both.
-3. Sources reach the UI through a side channel, not the model's output: `CourseSearchTool` stores them in `self.last_sources`, and `RAGSystem.query()` reads and then resets them through `ToolManager`. This state is shared across requests. It is currently safe only because the async endpoint makes blocking calls, so making the query path concurrent requires making sources per-request.
+2. If Claude requests a tool, `AIGenerator` runs it through `ToolManager` and sends the result back, for up to `MAX_TOOL_ROUNDS` (2) rounds. After the last round, or as soon as a tool raises an exception, a final request with `tool_choice` set to `none` makes Claude answer. Don't drop or change `tools` or `system` between these requests: the API rejects thinking blocks sent back after such a change. The system prompt also states the two-round limit, so change both together.
+3. Sources reach the UI through a side channel, not the model's output: tools add them to `self.last_sources`, building up over a question's tool calls, and `RAGSystem.query()` reads and resets them through `ToolManager`. This state is shared across requests. It is currently safe only because the async endpoint makes blocking calls, so making the query path concurrent requires making sources per-request.
 
-To add a tool, subclass `Tool` in `backend/search_tools.py` and register it in `RAGSystem.__init__`. If it sets `last_sources`, note that `get_last_sources()` returns only the first non-empty list. The system prompt in `backend/ai_generator.py` describes search tool usage and may need updating too.
+To add a tool, subclass `Tool` in `backend/search_tools.py` and register it in `RAGSystem.__init__`. To show sources, give it a `last_sources` list and call `_add_sources()`; `get_last_sources()` combines the lists of all tools. The system prompt in `backend/ai_generator.py` describes search tool usage and may need updating too.
 
 Sessions are in memory only and are lost on restart. History is added to the system prompt as formatted text, not as message turns.
+
+### Tests
+
+Tests in `backend/tests/` use the real Anthropic SDK against an offline fake API (`fake_anthropic.py`) that enforces documented API rules, such as rejecting retired models. When changing `ANTHROPIC_MODEL`, check the model's rules in the Anthropic docs and update `RETIRED_MODELS` and `CURRENT_MODELS` there.
 
 ### Vector store
 

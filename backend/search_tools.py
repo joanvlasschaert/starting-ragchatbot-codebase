@@ -1,4 +1,4 @@
-from typing import Dict, Any, Optional, Protocol
+from typing import Dict, Any, List, Optional, Protocol
 from abc import ABC, abstractmethod
 from vector_store import VectorStore, SearchResults
 
@@ -15,6 +15,12 @@ class Tool(ABC):
     def execute(self, **kwargs) -> str:
         """Execute the tool with given parameters"""
         pass
+    
+    def _add_sources(self, sources: List[Dict[str, Any]]):
+        """Add to last_sources without duplicates. A question can use several tool calls."""
+        for source in sources:
+            if source not in self.last_sources:
+                self.last_sources.append(source)
 
 
 class CourseSearchTool(Tool):
@@ -22,7 +28,7 @@ class CourseSearchTool(Tool):
     
     def __init__(self, vector_store: VectorStore):
         self.store = vector_store
-        self.last_sources = []  # Track sources from last search
+        self.last_sources = []  # Sources found since the last reset
     
     def get_tool_definition(self) -> Dict[str, Any]:
         """Return Anthropic tool definition for this tool"""
@@ -78,7 +84,7 @@ class CourseSearchTool(Tool):
             filter_info = ""
             if course_name:
                 filter_info += f" in course '{course_name}'"
-            if lesson_number:
+            if lesson_number is not None:
                 filter_info += f" in lesson {lesson_number}"
             return f"No relevant content found{filter_info}."
         
@@ -113,7 +119,7 @@ class CourseSearchTool(Tool):
             formatted.append(f"{header}\n{doc}")
         
         # Store sources for retrieval
-        self.last_sources = list(sources.values())
+        self._add_sources(list(sources.values()))
         
         return "\n\n".join(formatted)
 
@@ -123,7 +129,7 @@ class CourseOutlineTool(Tool):
 
     def __init__(self, vector_store: VectorStore):
         self.store = vector_store
-        self.last_sources = []  # Track sources from last outline lookup
+        self.last_sources = []  # Sources found since the last reset
 
     def get_tool_definition(self) -> Dict[str, Any]:
         """Return Anthropic tool definition for this tool"""
@@ -160,7 +166,7 @@ class CourseOutlineTool(Tool):
         link = outline["course_link"]
         lessons = outline["lessons"]
 
-        self.last_sources = [{"label": title, "url": link}]
+        self._add_sources([{"label": title, "url": link}])
 
         lines = [
             f"Course Title: {title}",
@@ -200,12 +206,11 @@ class ToolManager:
         return self.tools[tool_name].execute(**kwargs)
     
     def get_last_sources(self) -> list:
-        """Get sources from the last search operation"""
-        # Check all tools for last_sources attribute
+        """Get the sources from all tools since the last reset"""
+        sources = []
         for tool in self.tools.values():
-            if hasattr(tool, 'last_sources') and tool.last_sources:
-                return tool.last_sources
-        return []
+            sources.extend(getattr(tool, 'last_sources', []))
+        return sources
 
     def reset_sources(self):
         """Reset sources from all tools that track sources"""
