@@ -22,6 +22,30 @@
     --focus-ring: rgba(37, 99, 235, 0.2);
     --welcome-bg: #1e3a5f;
     --welcome-border: #2563eb;
+    --link-color: #93c5fd;
+    --code-background: rgba(0, 0, 0, 0.2);
+    --welcome-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    --error-color: #f87171;
+    --success-color: #4ade80;
+}
+
+/* Light Theme - overrides only the colors that differ */
+:root[data-theme="light"] {
+    --primary-color: #1d4ed8;
+    --primary-hover: #1e40af;
+    --background: #f8fafc;
+    --surface: #ffffff;
+    --surface-hover: #f1f5f9;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --border-color: #cbd5e1;
+    --user-message: #1d4ed8;
+    --focus-ring: rgba(29, 78, 216, 0.7);
+    --link-color: #1d4ed8;
+    --code-background: rgba(15, 23, 42, 0.08);
+    --welcome-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    --error-color: #b91c1c;
+    --success-color: #166534;
 }
 
 /* Base Styles */
@@ -119,6 +143,7 @@ header h1 {
     overflow: hidden;
     padding: 0;
     background: var(--background);
+    position: relative;
 }
 
 /* Chat Container - Centered with Max Width */
@@ -246,7 +271,7 @@ header h1 {
 }
 
 .sources-content a {
-    color: #93c5fd;
+    color: var(--link-color);
     text-decoration: none;
 }
 
@@ -255,7 +280,7 @@ header h1 {
 }
 
 .sources-content a:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--link-color);
     outline-offset: 2px;
     border-radius: 2px;
 }
@@ -292,7 +317,7 @@ header h1 {
 }
 
 .message-content code {
-    background-color: rgba(0, 0, 0, 0.2);
+    background-color: var(--code-background);
     padding: 0.125rem 0.25rem;
     border-radius: 3px;
     font-family: 'Fira Code', 'Consolas', monospace;
@@ -300,7 +325,7 @@ header h1 {
 }
 
 .message-content pre {
-    background-color: rgba(0, 0, 0, 0.2);
+    background-color: var(--code-background);
     padding: 0.75rem;
     border-radius: 4px;
     overflow-x: auto;
@@ -313,7 +338,7 @@ header h1 {
 }
 
 .message-content blockquote {
-    border-left: 3px solid var(--primary);
+    border-left: 3px solid var(--primary-color);
     padding-left: 1rem;
     margin: 0.5rem 0;
     color: var(--text-secondary);
@@ -323,7 +348,7 @@ header h1 {
 .message.welcome-message .message-content {
     background: var(--surface);
     border: 2px solid var(--border-color);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--welcome-shadow);
     position: relative;
 }
 
@@ -443,7 +468,7 @@ header h1 {
 /* Error Message */
 .error-message {
     background: rgba(239, 68, 68, 0.1);
-    color: #f87171;
+    color: var(--error-color);
     padding: 0.75rem 1.25rem;
     border-radius: 8px;
     border: 1px solid rgba(239, 68, 68, 0.2);
@@ -453,7 +478,7 @@ header h1 {
 /* Success Message */
 .success-message {
     background: rgba(34, 197, 94, 0.1);
-    color: #4ade80;
+    color: var(--success-color);
     padding: 0.75rem 1.25rem;
     border-radius: 8px;
     border: 1px solid rgba(34, 197, 94, 0.2);
@@ -488,6 +513,78 @@ header h1 {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
     border-radius: 2px;
+}
+
+/* Theme Toggle */
+.theme-toggle {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.theme-toggle:hover {
+    background: var(--surface-hover);
+    border-color: var(--primary-color);
+    color: var(--text-primary);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* Both icons share one grid cell. The icon shown is the theme a click switches to. */
+.theme-toggle svg {
+    grid-area: 1 / 1;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.theme-toggle .icon-moon,
+:root[data-theme="light"] .theme-toggle .icon-sun {
+    opacity: 0;
+    transform: rotate(90deg) scale(0.5);
+}
+
+:root[data-theme="light"] .theme-toggle .icon-moon {
+    opacity: 1;
+    transform: none;
+}
+
+/* Fade the large surfaces when the theme changes */
+.main-content,
+.sidebar,
+.chat-main,
+.chat-container,
+.chat-messages,
+.message-content,
+.chat-input-container,
+.stat-item {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-toggle,
+    .theme-toggle svg,
+    .main-content,
+    .sidebar,
+    .chat-main,
+    .chat-container,
+    .chat-messages,
+    .message-content,
+    .chat-input-container,
+    .stat-item {
+        transition: none;
+    }
 }
 
 /* Sidebar Headers */
@@ -696,6 +793,13 @@ details[open] .suggested-header::before {
 }
 
 /* Responsive Design */
+/* Without a free margin beside the chat column, keep messages below the theme toggle */
+@media (max-width: 1280px) {
+    .chat-main {
+        padding-top: 4.5rem;
+    }
+}
+
 @media (max-width: 768px) {
     .main-content {
         flex-direction: column;

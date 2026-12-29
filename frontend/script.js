@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     courseTitles = document.getElementById('courseTitles');
     
     setupEventListeners();
+    updateThemeToggleLabel();
     createNewSession();
     loadCourseStats();
 });
@@ -31,6 +32,7 @@ function setupEventListeners() {
     });
     
     document.getElementById('newChatButton').addEventListener('click', startNewChat);
+    document.getElementById('themeToggle').addEventListener('click', toggleTheme);
     
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
@@ -40,6 +42,30 @@ function setupEventListeners() {
             sendMessage();
         });
     });
+}
+
+
+// Theme Functions
+// Dark is the default; the inline script in index.html applies a saved light theme
+function toggleTheme() {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = theme;
+    updateThemeToggleLabel();
+    
+    try {
+        localStorage.setItem('theme', theme);
+    } catch (error) {
+        console.error('Error saving theme:', error);
+    }
+}
+
+// Name the action the button performs, for screen readers and the tooltip
+function updateThemeToggleLabel() {
+    const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    const button = document.getElementById('themeToggle');
+    button.title = `Switch to ${nextTheme} theme`;
+    button.setAttribute('aria-label', button.title);
 }
 
 
