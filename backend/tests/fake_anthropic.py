@@ -14,6 +14,7 @@ MagicMock would silently accept:
   changed is rejected
   https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
 """
+
 import json
 
 import anthropic
@@ -42,10 +43,15 @@ class FakeAnthropicAPI:
     requested when the request has no tools or sets tool_choice to none.
     """
 
-    def __init__(self, tool_rounds=(), answer="Final answer.", thinking=None,
-                 reject_sampling=None):
+    def __init__(
+        self,
+        tool_rounds=(),
+        answer="Final answer.",
+        thinking=None,
+        reject_sampling=None,
+    ):
         self.tool_rounds = tool_rounds
-        self.answer = answer        # None means no text block at all
+        self.answer = answer  # None means no text block at all
         # None: decide from the requested model
         self._thinking = thinking
         self._reject_sampling = reject_sampling
@@ -67,21 +73,30 @@ class FakeAnthropicAPI:
         model = body["model"]
         current = model in CURRENT_MODELS
         thinking = current if self._thinking is None else self._thinking
-        reject_sampling = current if self._reject_sampling is None else self._reject_sampling
+        reject_sampling = (
+            current if self._reject_sampling is None else self._reject_sampling
+        )
 
         if model in RETIRED_MODELS:
             return self._error(404, "not_found_error", f"model: {model}")
         if reject_sampling and body.get("temperature", 1) != 1:
-            return self._error(400, "invalid_request_error",
-                               "`temperature` is not supported for this model")
+            return self._error(
+                400,
+                "invalid_request_error",
+                "`temperature` is not supported for this model",
+            )
         for index, message in enumerate(body["messages"]):
             if not isinstance(message["content"], list):
                 continue
             for block in message["content"]:
-                if (block["type"] == "thinking"
-                        and self._prefixes.get(block["signature"]) != self._prefix(body, index)):
-                    return self._error(400, "invalid_request_error",
-                                       "The block is bound to a different conversation.")
+                if block["type"] == "thinking" and self._prefixes.get(
+                    block["signature"]
+                ) != self._prefix(body, index):
+                    return self._error(
+                        400,
+                        "invalid_request_error",
+                        "The block is bound to a different conversation.",
+                    )
 
         content = []
         if thinking:
@@ -89,12 +104,20 @@ class FakeAnthropicAPI:
             self._prefixes[signature] = self._prefix(body, len(body["messages"]))
             content.append({"type": "thinking", "thinking": "", "signature": signature})
 
-        can_call = body.get("tools") and body.get("tool_choice", {}).get("type") != "none"
+        can_call = (
+            body.get("tools") and body.get("tool_choice", {}).get("type") != "none"
+        )
         rounds_done = sum(m["role"] == "assistant" for m in body["messages"])
         if can_call and rounds_done < len(self.tool_rounds):
             for index, (name, tool_input) in enumerate(self.tool_rounds[rounds_done]):
-                content.append({"type": "tool_use", "id": f"toolu_{rounds_done}_{index}",
-                                "name": name, "input": tool_input})
+                content.append(
+                    {
+                        "type": "tool_use",
+                        "id": f"toolu_{rounds_done}_{index}",
+                        "name": name,
+                        "input": tool_input,
+                    }
+                )
             return self._message(model, content, "tool_use")
 
         if self.answer is None:
@@ -112,13 +135,22 @@ class FakeAnthropicAPI:
 
     @staticmethod
     def _message(model, content, stop_reason):
-        return httpx.Response(200, json={
-            "id": "msg_1", "type": "message", "role": "assistant", "model": model,
-            "content": content, "stop_reason": stop_reason, "stop_sequence": None,
-            "usage": {"input_tokens": 1, "output_tokens": 1},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": model,
+                "content": content,
+                "stop_reason": stop_reason,
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
 
     @staticmethod
     def _error(status, kind, message):
-        return httpx.Response(status, json={
-            "type": "error", "error": {"type": kind, "message": message}})
+        return httpx.Response(
+            status, json={"type": "error", "error": {"type": kind, "message": message}}
+        )

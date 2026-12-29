@@ -1,4 +1,5 @@
 """CourseSearchTool.execute: what it returns and which sources it records"""
+
 import pytest
 
 from search_tools import CourseSearchTool
@@ -43,7 +44,9 @@ def test_formats_each_result_with_course_and_lesson():
 
 
 def test_records_each_lesson_once_as_a_source():
-    tool = CourseSearchTool(StubStore(results(("one", "A", 1), ("two", "A", 1), ("three", "B", None))))
+    tool = CourseSearchTool(
+        StubStore(results(("one", "A", 1), ("two", "A", 1), ("three", "B", None)))
+    )
     tool.execute("q")
     assert tool.last_sources == [
         {"label": "A - Lesson 1", "url": "https://example.com/1"},
@@ -56,12 +59,15 @@ def test_returns_the_store_error():
     assert tool.execute("q") == "Search error: boom"
 
 
-@pytest.mark.parametrize("filters, expected", [
-    ({}, "No relevant content found."),
-    ({"course_name": "MCP"}, "No relevant content found in course 'MCP'."),
-    ({"lesson_number": 3}, "No relevant content found in lesson 3."),
-    ({"lesson_number": 0}, "No relevant content found in lesson 0."),
-])
+@pytest.mark.parametrize(
+    "filters, expected",
+    [
+        ({}, "No relevant content found."),
+        ({"course_name": "MCP"}, "No relevant content found in course 'MCP'."),
+        ({"lesson_number": 3}, "No relevant content found in lesson 3."),
+        ({"lesson_number": 0}, "No relevant content found in lesson 0."),
+    ],
+)
 def test_empty_result_names_the_filters(filters, expected):
     assert CourseSearchTool(StubStore(EMPTY)).execute("q", **filters) == expected
 
@@ -88,17 +94,22 @@ def test_sources_build_up_without_duplicates():
 
 # With the real vector store and the app's settings
 
+
 def test_real_search_finds_the_relevant_lesson(vector_store):
     tool = CourseSearchTool(vector_store)
     output = tool.execute("How do feathers keep the bird warm?")
     assert output.startswith("[Penguin Biology - Lesson 1]")
     assert "waterproof" in output
     assert tool.last_sources[0] == {
-        "label": "Penguin Biology - Lesson 1", "url": "https://example.com/penguins/1"}
+        "label": "Penguin Biology - Lesson 1",
+        "url": "https://example.com/penguins/1",
+    }
 
 
 def test_real_search_resolves_a_partial_course_name(vector_store):
-    output = CourseSearchTool(vector_store).execute("introduction", course_name="sourdough")
+    output = CourseSearchTool(vector_store).execute(
+        "introduction", course_name="sourdough"
+    )
     assert "[Baking Sourdough Bread - Lesson 1]" in output
     assert "Penguin" not in output
 

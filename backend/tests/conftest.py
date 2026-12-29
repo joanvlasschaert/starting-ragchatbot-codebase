@@ -40,7 +40,9 @@ A sourdough starter is flour and water fermented by wild yeast.
 def vector_store(tmp_path_factory):
     """A real vector store in a temporary folder, using the app's settings"""
     folder = tmp_path_factory.mktemp("rag")
-    store = VectorStore(str(folder / "chroma"), config.EMBEDDING_MODEL, config.MAX_RESULTS)
+    store = VectorStore(
+        str(folder / "chroma"), config.EMBEDDING_MODEL, config.MAX_RESULTS
+    )
     processor = DocumentProcessor(config.CHUNK_SIZE, config.CHUNK_OVERLAP)
     for name, text in COURSES.items():
         path = folder / name
@@ -54,9 +56,11 @@ def vector_store(tmp_path_factory):
 @pytest.fixture
 def make_rag(vector_store, monkeypatch):
     """Build a RAGSystem with the app's config, the test store and a fake API"""
+
     def build(api):
         monkeypatch.setattr(rag_system, "VectorStore", lambda *args: vector_store)
         rag = RAGSystem(config)
         rag.ai_generator.client = api.client()
         return rag
+
     return build
