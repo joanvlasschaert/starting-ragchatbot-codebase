@@ -10,14 +10,16 @@ Python 3.13+, managed with `uv`. Requires `ANTHROPIC_API_KEY` in a root `.env` f
 uv sync                                          # install dependencies
 ./run.sh                                         # start the app (use Git Bash on Windows)
 cd backend && uv run uvicorn app:app --reload --port 8000   # manual equivalent
-uv run pytest backend/tests                      # run the tests (no API key needed)
+uv run pytest                                    # run the tests (no API key needed)
+./scripts/format.sh                              # format Python code with black
+./scripts/check.sh                               # check formatting and run the tests; changes no files
 ```
 
 The server must be started from `backend/`: modules import each other by bare name (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are relative to the working directory.
 
 Web UI: http://localhost:8000. API docs: http://localhost:8000/docs.
 
-No linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
+Black is the only code quality tool besides pytest (settings in `pyproject.toml`); run `./scripts/check.sh` before committing. No linter or frontend build step is configured. The root `main.py` is an unused stub; the entry point is `backend/app.py`.
 
 ## Plans
 
@@ -49,6 +51,8 @@ Sessions are in memory only and are lost on restart. History is added to the sys
 ### Tests
 
 Tests in `backend/tests/` use the real Anthropic SDK against an offline fake API (`fake_anthropic.py`) that enforces documented API rules, such as rejecting retired models. When changing `ANTHROPIC_MODEL`, check the model's rules in the Anthropic docs and update `RETIRED_MODELS` and `CURRENT_MODELS` there.
+
+Endpoint tests use the `client` fixture (`conftest.py`): a separate test app that serves `app.py`'s real routes with a mocked `RAGSystem` (`mock_rag`) and a temporary frontend folder. Use `make_client(rag)` to supply another `RAGSystem`. Import `app` only through these fixtures, since importing it directly opens the real database.
 
 ### Vector store
 

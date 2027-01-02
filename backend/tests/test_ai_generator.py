@@ -3,13 +3,17 @@
 The first group uses a lenient fake API to test the tool-calling logic alone.
 The second checks one documented rule of current models at a time.
 """
+
 import pytest
 
 from ai_generator import AIGenerator
 from fake_anthropic import FakeAnthropicAPI
 from search_tools import CourseSearchTool, ToolManager
 
-SEARCH = ("search_course_content", {"query": "feathers", "course_name": "Penguin", "lesson_number": 1})
+SEARCH = (
+    "search_course_content",
+    {"query": "feathers", "course_name": "Penguin", "lesson_number": 1},
+)
 SEARCH_AGAIN = ("search_course_content", {"query": "plumage"})
 BROKEN = ("search_course_content", {"query": "broken"})
 
@@ -34,8 +38,11 @@ def ask(api, model="lenient-test-model", **kwargs):
     tool, manager = SpySearchTool(), ToolManager()
     manager.register_tool(tool)
     answer = generator.generate_response(
-        "What are feathers for?", tools=manager.get_tool_definitions(),
-        tool_manager=manager, **kwargs)
+        "What are feathers for?",
+        tools=manager.get_tool_definitions(),
+        tool_manager=manager,
+        **kwargs,
+    )
     return answer, tool
 
 
@@ -45,8 +52,10 @@ def tool_choices(api):
 
 def tool_results(request):
     """The results in the last message of a request, as (id, text, is_error)"""
-    return [(r["tool_use_id"], r["content"], r.get("is_error", False))
-            for r in request["messages"][-1]["content"]]
+    return [
+        (r["tool_use_id"], r["content"], r.get("is_error", False))
+        for r in request["messages"][-1]["content"]
+    ]
 
 
 def test_offers_the_search_tool_to_claude():
@@ -68,7 +77,9 @@ def test_one_round():
     assert tool.calls == [SEARCH[1]]
     # Claude could have searched again after seeing the first result
     assert tool_choices(api) == ["auto", "auto"]
-    assert tool_results(api.requests[1]) == [("toolu_0_0", "Result for feathers", False)]
+    assert tool_results(api.requests[1]) == [
+        ("toolu_0_0", "Result for feathers", False)
+    ]
 
 
 def test_two_rounds():
@@ -129,10 +140,14 @@ def test_tools_and_system_never_change_between_requests():
     first = api.requests[0]
     assert "User: hello" in first["system"]
     for request in api.requests[1:]:
-        assert (request["system"], request["tools"]) == (first["system"], first["tools"])
+        assert (request["system"], request["tools"]) == (
+            first["system"],
+            first["tools"],
+        )
 
 
 # Rules of current models, one at a time
+
 
 def test_sends_no_sampling_parameters():
     api = FakeAnthropicAPI(reject_sampling=True)
@@ -145,7 +160,10 @@ def test_direct_answer_after_a_thinking_block():
 
 def test_search_answer_when_claude_thinks_first():
     """Sending the thinking block back requires an unchanged tools list"""
-    assert ask(FakeAnthropicAPI([[SEARCH], [SEARCH_AGAIN]], thinking=True))[0] == "Final answer."
+    assert (
+        ask(FakeAnthropicAPI([[SEARCH], [SEARCH_AGAIN]], thinking=True))[0]
+        == "Final answer."
+    )
 
 
 def test_response_without_text_does_not_crash():
@@ -154,7 +172,9 @@ def test_response_without_text_does_not_crash():
     assert isinstance(answer, str) and answer
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"])
+@pytest.mark.parametrize(
+    "model", ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]
+)
 def test_search_works_on_current_models(model):
     answer, tool = ask(FakeAnthropicAPI([[SEARCH], [SEARCH_AGAIN]]), model=model)
     assert answer == "Final answer."
